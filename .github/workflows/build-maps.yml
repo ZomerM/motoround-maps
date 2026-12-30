@@ -1,0 +1,57 @@
+name: Build MotoRound Offline Map Tiles (MRM1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pbf_url:
+        description: 'URL дампа .osm.pbf (Geofabrik)'
+        required: true
+        default: 'https://geofabrik.de'
+      bbox:
+        description: 'Фильтр границ min_lat,min_lon,max_lat,max_lon (пусто = весь дамп)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  slice-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install osmium
+        run: |
+          pip install --upgrade pip
+          pip install osmium
+
+      - name: Download OSM PBF extract
+        run: |
+          curl -L "${{ github.event.inputs.pbf_url }}" -o region.osm.pbf
+
+      - name: Slice PBF into MRM1 binary tiles
+        run: |
+          python slice_osm_tiles.py \
+            --input region.osm.pbf \
+            --output generated_tiles \
+            --bbox "${{ github.event.inputs.bbox }}"
+          rm -f region.osm.pbf
+
+      - name: Publish tiles to maps-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git checkout --orphan maps-data
+          git rm -rf . || true
+          mv generated_tiles/* .
+          rmdir generated_tiles
+          git add .
+          git commit -m "Update MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push -f origin maps-data
