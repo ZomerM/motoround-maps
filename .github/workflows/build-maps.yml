@@ -8,7 +8,7 @@ on:
         required: true
         default: 'https://geofabrik.de'
       bbox:
-        description: 'Фильтр границ min_lat,min_lon,max_lat,max_lon (пусто = весь дамп)'
+        description: 'Фильтр границ min_lat,min_lon,max_lat,max_lon (пусто = вся Россия)'
         required: false
         default: ''
 
@@ -32,7 +32,7 @@ jobs:
           pip install --upgrade pip
           pip install osmium
 
-      - name: Download OSM PBF extract
+      - name: Download Russia OSM PBF extract
         run: |
           curl -L "${{ github.event.inputs.pbf_url }}" -o region.osm.pbf
 
@@ -41,17 +41,15 @@ jobs:
           python slice_osm_tiles.py \
             --input region.osm.pbf \
             --output generated_tiles \
-            --bbox "${{ github.event.inputs.bbox }}"
-          rm -f region.osm.pbf
+            --bbox "${{ github.event.inputs.bbox }}" \
+            --idx "sparse_file_array,/tmp/osm_nodes.cache"
+          rm -f region.osm.pbf /tmp/osm_nodes.cache
 
-      - name: Publish tiles to maps-data branch
+      - name: Publish tiles to GitHub Release (latest-maps)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
-          git checkout --orphan maps-data
-          git rm -rf . || true
-          mv generated_tiles/* .
-          rmdir generated_tiles
-          git add .
-          git commit -m "Update MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
-          git push -f origin maps-data
+          gh release delete latest-maps --yes || true
+          git push origin :refs/tags/latest-maps || true
+          gh release create latest-maps --title "MotoRound Offline Maps (MRM1)" --notes "Auto-generated MRM1 tiles"
+          find generated_tiles -name "*.bin" | xargs -n 100 gh release upload latest-maps --clobber
