@@ -60,7 +60,7 @@ class OsmTileSlicer(osmium.SimpleHandler):
             return
 
         self.ways_processed += 1
-        if self.ways_processed % 250000 == 0:
+        if self.ways_processed % 1000000 == 0:
             print(f"Обработано путей: {self.ways_processed}...")
 
         if highway in ALLOWED_HIGHWAYS:
@@ -126,6 +126,7 @@ def main():
     parser.add_argument("--input", required=True, help="Путь к исходному .osm.pbf файлу")
     parser.add_argument("--output", default="tiles", help="Папка вывода .bin файлов")
     parser.add_argument("--bbox", default="", help="Фильтр границ: min_lat,min_lon,max_lat,max_lon")
+    parser.add_argument("--idx", default="sparse_file_array,/tmp/osm_nodes.cache", help="Индекс координат osmium")
     args = parser.parse_args()
 
     bbox_tuple = None
@@ -135,7 +136,8 @@ def main():
             bbox_tuple = (parts[0], parts[1], parts[2], parts[3])
 
     slicer = OsmTileSlicer(bbox=bbox_tuple)
-    slicer.apply_file(args.input, locations=True)
+    # Используем дисковый кэш узлов для работы с большими дампами (вся Россия)
+    slicer.apply_file(args.input, locations=True, idx=args.idx)
     write_tiles(slicer, args.output)
 
 
