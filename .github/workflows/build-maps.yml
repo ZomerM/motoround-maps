@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       pbf_url:
-        description: 'URL дампа .osm.pbf (Geofabrik)'
+        description: 'Полный URL дампа .osm.pbf (Geofabrik)'
         required: true
         default: 'https://geofabrik.de'
       bbox:
@@ -36,7 +36,8 @@ jobs:
 
       - name: Download Russia OSM PBF extract
         run: |
-          curl -L "${{ github.event.inputs.pbf_url }}" -o raw_region.osm.pbf
+          curl -fL -A "Mozilla/5.0" "${{ github.event.inputs.pbf_url }}" -o raw_region.osm.pbf
+          ls -lh raw_region.osm.pbf
 
       - name: Fast C++ pre-filter (only roads and buildings)
         run: |
@@ -56,11 +57,14 @@ jobs:
             --idx "flex_mem"
           rm -f filtered_region.osm.pbf
 
-      - name: Publish tiles to GitHub Release (latest-maps)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tiles to maps-data branch
         run: |
-          gh release delete latest-maps --yes || true
-          git push origin :refs/tags/latest-maps || true
-          gh release create latest-maps --title "MotoRound Offline Maps (MRM1)" --notes "Auto-generated MRM1 tiles"
-          find generated_tiles -name "*.bin" | xargs -n 500 gh release upload latest-maps --clobber
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git checkout --orphan maps-data
+          git rm -rf . || true
+          mv generated_tiles/* .
+          rmdir generated_tiles
+          git add .
+          git commit -m "Update MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push -f origin maps-data
