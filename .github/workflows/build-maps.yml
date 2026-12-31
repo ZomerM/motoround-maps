@@ -3,14 +3,10 @@ name: Build MotoRound Offline Map Tiles (MRM1)
 on:
   workflow_dispatch:
     inputs:
-      pbf_file:
-        description: 'Файл на download.geofabrik.de'
+      regions:
+        description: 'Список округов (all = вся Россия)'
         required: true
-        default: 'russia-latest.osm.pbf'
-      bbox:
-        description: 'Границы min_lat,min_lon,max_lat,max_lon (пусто = вся Россия)'
-        required: false
-        default: ''
+        default: 'all'
 
 permissions:
   contents: write
@@ -34,35 +30,36 @@ jobs:
           pip install --upgrade pip
           pip install osmium
 
-      - name: Download Russia OSM PBF extract
+      - name: Download and Slice All Russia Regions sequentially
         run: |
-          HOST="download.geofabrik.de"
-          FULL_URL="https://${HOST}/${{ github.event.inputs.pbf_file }}"
-          echo "Downloading from: $FULL_URL"
-          curl -fL -A "Mozilla/5.0" "$FULL_URL" -o raw_region.osm.pbf
-          ls -lh raw_region.osm.pbf
-          if [ $(stat -c%s raw_region.osm.pbf) -lt 1000000 ]; then
-            echo "Ошибка: скачан слишком маленький файл!"
-            exit 1
-          fi
+          mkdir -p generated_tiles
+          REGIONS=(
+            "russia/central-fed-district-latest.osm.pbf"
+            "russia/northwestern-fed-district-latest.osm.pbf"
+            "russia/south-fed-district-latest.osm.pbf"
+            "russia/north-caucasus-fed-district-latest.osm.pbf"
+            "russia/volga-fed-district-latest.osm.pbf"
+            "russia/ural-fed-district-latest.osm.pbf"
+            "russia/siberian-fed-district-latest.osm.pbf"
+            "russia/far-eastern-fed-district-latest.osm.pbf"
+            "russia/kaliningrad-latest.osm.pbf"
+          )
 
-      - name: Fast C++ pre-filter (only roads and buildings)
-        run: |
-          osmium tags-filter raw_region.osm.pbf \
-            w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,service,living_street \
-            w/building \
-            -o filtered_region.osm.pbf
-          rm -f raw_region.osm.pbf
-          ls -lh filtered_region.osm.pbf
+          for REG in "${REGIONS[@]}"; do
+            echo "=== Processing $REG ==="
+            curl -fL -A "Mozilla/5.0" "https://geofabrik.de{REG}" -o raw.osm.pbf
+            osmium tags-filter raw.osm.pbf \
+              w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,service,living_street \
+              w/building \
+              -o filtered.osm.pbf
+            rm -f raw.osm.pbf
 
-      - name: Slice PBF into MRM1 binary tiles
-        run: |
-          python slice_osm_tiles.py \
-            --input filtered_region.osm.pbf \
-            --output generated_tiles \
-            --bbox "${{ github.event.inputs.bbox }}" \
-            --idx "flex_mem"
-          rm -f filtered_region.osm.pbf
+            python slice_osm_tiles.py \
+              --input filtered.osm.pbf \
+              --output generated_tiles \
+              --idx "flex_mem"
+            rm -f filtered.osm.pbf
+          done
 
       - name: Publish tiles to maps-data branch
         run: |
@@ -73,5 +70,5 @@ jobs:
           mv generated_tiles/* .
           rmdir generated_tiles
           git add .
-          git commit -m "Update MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git commit -m "Update Full Russia MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
           git push -f origin maps-data
