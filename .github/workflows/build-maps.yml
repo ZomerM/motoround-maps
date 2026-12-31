@@ -33,6 +33,7 @@ jobs:
       - name: Download and Slice All Russia Regions sequentially
         run: |
           mkdir -p generated_tiles
+          HOST="download.geofabrik.de"
           REGIONS=(
             "russia/central-fed-district-latest.osm.pbf"
             "russia/northwestern-fed-district-latest.osm.pbf"
@@ -47,7 +48,7 @@ jobs:
 
           for REG in "${REGIONS[@]}"; do
             echo "=== Processing $REG ==="
-            curl -fL -A "Mozilla/5.0" "https://geofabrik.de{REG}" -o raw.osm.pbf
+            curl -fL -A "Mozilla/5.0" "https://${HOST}/${REG}" -o raw.osm.pbf
             osmium tags-filter raw.osm.pbf \
               w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,service,living_street \
               w/building \
