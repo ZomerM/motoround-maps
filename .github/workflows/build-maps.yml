@@ -67,7 +67,7 @@ jobs:
       - name: Publish tiles to maps-data branch
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "actions@github.local"
           git checkout --orphan maps-data
           git rm -rf . || true
           mv generated_tiles/* .
