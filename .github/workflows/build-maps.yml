@@ -3,10 +3,10 @@ name: Build MotoRound Offline Map Tiles (MRM1)
 on:
   workflow_dispatch:
     inputs:
-      pbf_url:
-        description: 'Полный URL дампа .osm.pbf (Geofabrik)'
+      pbf_file:
+        description: 'Путь к файлу на download.geofabrik.de'
         required: true
-        default: 'https://geofabrik.de'
+        default: 'russia-latest.osm.pbf'
       bbox:
         description: 'Фильтр границ min_lat,min_lon,max_lat,max_lon (пусто = вся Россия)'
         required: false
@@ -36,11 +36,13 @@ jobs:
 
       - name: Download Russia OSM PBF extract
         run: |
-          curl -fL -A "Mozilla/5.0" "${{ github.event.inputs.pbf_url }}" -o raw_region.osm.pbf
+          BASE_HOST="https://geofabrik.de"
+          FULL_URL="${BASE_HOST}/${{ github.event.inputs.pbf_file }}"
+          echo "Downloading from: $FULL_URL"
+          curl -fL -A "Mozilla/5.0" "$FULL_URL" -o raw_region.osm.pbf
           ls -lh raw_region.osm.pbf
           if [ $(stat -c%s raw_region.osm.pbf) -lt 1000000 ]; then
-            echo "Ошибка: скачан слишком маленький файл (HTML вместо .osm.pbf)!"
-            head -n 20 raw_region.osm.pbf
+            echo "Ошибка: скачан слишком маленький файл!"
             exit 1
           fi
 
