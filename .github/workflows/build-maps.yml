@@ -30,9 +30,21 @@ jobs:
           pip install --upgrade pip
           pip install osmium
 
-      - name: Download and Slice All Russia Regions sequentially
+      - name: Prepare clean maps-data branch
         run: |
-          mkdir -p generated_tiles
+          mkdir -p /tmp/tiles_work
+          cp slice_osm_tiles.py /tmp/slice_osm_tiles.py
+          git config user.name "github-actions[bot]"
+          git config user.email "actions@github.local"
+          git checkout --orphan maps-data
+          git rm -rf . || true
+          echo "MotoRound MRM1 Offline Maps (Full Russia)" > README.md
+          git add README.md
+          git commit -m "Init maps-data branch"
+          git push -f origin maps-data
+
+      - name: Download, Slice and Push Each Russia Region
+        run: |
           HOST="download.geofabrik.de"
           REGIONS=(
             "russia/central-fed-district-latest.osm.pbf"
@@ -48,28 +60,22 @@ jobs:
 
           for REG in "${REGIONS[@]}"; do
             echo "=== Processing $REG ==="
-            curl -fL -A "Mozilla/5.0" "https://${HOST}/${REG}" -o raw.osm.pbf
-            osmium tags-filter raw.osm.pbf \
+            curl -fL -A "Mozilla/5.0" "https://${HOST}/${REG}" -o /tmp/raw.osm.pbf
+            osmium tags-filter /tmp/raw.osm.pbf \
               w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,service,living_street \
               w/building \
-              -o filtered.osm.pbf
-            rm -f raw.osm.pbf
+              -o /tmp/filtered.osm.pbf
+            rm -f /tmp/raw.osm.pbf
 
-            python slice_osm_tiles.py \
-              --input filtered.osm.pbf \
-              --output generated_tiles \
+            python /tmp/slice_osm_tiles.py \
+              --input /tmp/filtered.osm.pbf \
+              --output . \
               --idx "flex_mem"
-            rm -f filtered.osm.pbf
-          done
+            rm -f /tmp/filtered.osm.pbf
 
-      - name: Publish tiles to maps-data branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "actions@github.local"
-          git checkout --orphan maps-data
-          git rm -rf . || true
-          mv generated_tiles/* .
-          rmdir generated_tiles
-          git add .
-          git commit -m "Update Full Russia MRM1 map tiles ($(date -u +'%Y-%m-%d %H:%M UTC'))"
-          git push -f origin maps-data
+            git add "*.bin"
+            if ! git diff --cached --quiet; then
+              git commit -m "Add/merge tiles from ${REG}"
+              git push origin maps-data
+            fi
+          done
