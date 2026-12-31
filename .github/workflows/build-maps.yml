@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       pbf_file:
-        description: 'Путь к файлу на download.geofabrik.de'
+        description: 'Файл на download.geofabrik.de'
         required: true
         default: 'russia-latest.osm.pbf'
       bbox:
-        description: 'Фильтр границ min_lat,min_lon,max_lat,max_lon (пусто = вся Россия)'
+        description: 'Границы min_lat,min_lon,max_lat,max_lon (пусто = вся Россия)'
         required: false
         default: ''
 
@@ -36,8 +36,8 @@ jobs:
 
       - name: Download Russia OSM PBF extract
         run: |
-          BASE_HOST="https://geofabrik.de"
-          FULL_URL="${BASE_HOST}/${{ github.event.inputs.pbf_file }}"
+          HOST="download.geofabrik.de"
+          FULL_URL="https://${HOST}/${{ github.event.inputs.pbf_file }}"
           echo "Downloading from: $FULL_URL"
           curl -fL -A "Mozilla/5.0" "$FULL_URL" -o raw_region.osm.pbf
           ls -lh raw_region.osm.pbf
