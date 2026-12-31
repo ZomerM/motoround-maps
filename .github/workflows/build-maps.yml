@@ -38,6 +38,11 @@ jobs:
         run: |
           curl -fL -A "Mozilla/5.0" "${{ github.event.inputs.pbf_url }}" -o raw_region.osm.pbf
           ls -lh raw_region.osm.pbf
+          if [ $(stat -c%s raw_region.osm.pbf) -lt 1000000 ]; then
+            echo "Ошибка: скачан слишком маленький файл (HTML вместо .osm.pbf)!"
+            head -n 20 raw_region.osm.pbf
+            exit 1
+          fi
 
       - name: Fast C++ pre-filter (only roads and buildings)
         run: |
