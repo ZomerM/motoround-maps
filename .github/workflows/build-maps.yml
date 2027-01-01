@@ -51,13 +51,17 @@ jobs:
         run: |
           mkdir -p data
           REGION="${{ github.event.inputs.region_path || 'russia/central-fed-district-latest.osm.pbf' }}"
-          curl -fL "https://geofabrik.de{REGION}" -o data/region.osm.pbf
+          HOST="download.geofabrik.de"
+          URL="https://${HOST}/${REGION}"
+          echo "Скачивание: $URL"
+          curl -fL "$URL" -o data/region.osm.pbf
           ls -lh data/region.osm.pbf
           FILE_SIZE=$(stat -c%s data/region.osm.pbf)
           if [ "$FILE_SIZE" -lt 10000000 ]; then
             echo "Ошибка: скачан слишком маленький файл ($FILE_SIZE байт), проверьте region_path!"
             exit 1
           fi
+
 
       - name: Slice OSM into binary MRM1 tiles
         run: |
