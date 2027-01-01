@@ -3,10 +3,10 @@ name: Build Offline Map Tiles (MRM1)
 on:
   workflow_dispatch:
     inputs:
-      pbf_url:
-        description: 'Прямая ссылка на .osm.pbf (Geofabrik)'
+      region_path:
+        description: 'Путь на сервере download.geofabrik.de'
         required: true
-        default: 'https://geofabrik.de'
+        default: 'russia/central-fed-district-latest.osm.pbf'
       min_lat:
         description: 'Минимальная широта (min-lat)'
         required: true
@@ -50,8 +50,14 @@ jobs:
       - name: Download OSM PBF file
         run: |
           mkdir -p data
-          curl -fL "${{ github.event.inputs.pbf_url || 'https://geofabrik.de' }}" -o data/region.osm.pbf
+          REGION="${{ github.event.inputs.region_path || 'russia/central-fed-district-latest.osm.pbf' }}"
+          curl -fL "https://geofabrik.de{REGION}" -o data/region.osm.pbf
           ls -lh data/region.osm.pbf
+          FILE_SIZE=$(stat -c%s data/region.osm.pbf)
+          if [ "$FILE_SIZE" -lt 10000000 ]; then
+            echo "Ошибка: скачан слишком маленький файл ($FILE_SIZE байт), проверьте region_path!"
+            exit 1
+          fi
 
       - name: Slice OSM into binary MRM1 tiles
         run: |
