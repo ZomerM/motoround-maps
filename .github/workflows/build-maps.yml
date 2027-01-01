@@ -26,8 +26,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 jobs:
   build-tiles:
@@ -58,12 +56,11 @@ jobs:
           ls -lh data/region.osm.pbf
           FILE_SIZE=$(stat -c%s data/region.osm.pbf)
           if [ "$FILE_SIZE" -lt 10000000 ]; then
-            echo "Ошибка: скачан слишком маленький файл ($FILE_SIZE байт), проверьте region_path!"
+            echo "Ошибка: скачан слишком маленький файл ($FILE_SIZE байт)"
             exit 1
           fi
 
-
-           - name: Slice OSM into binary MRM1 tiles
+      - name: Slice OSM into binary MRM1 tiles
         run: |
           mkdir -p dist
           python slice_osm_tiles.py \
