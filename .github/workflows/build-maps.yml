@@ -63,31 +63,22 @@ jobs:
           fi
 
 
-      - name: Slice OSM into binary MRM1 tiles
+           - name: Slice OSM into binary MRM1 tiles
         run: |
-          mkdir -p dist/tiles
+          mkdir -p dist
           python slice_osm_tiles.py \
             --pbf data/region.osm.pbf \
-            --out dist/tiles \
+            --out dist \
             --min-lat "${{ github.event.inputs.min_lat || '54.5' }}" \
             --max-lat "${{ github.event.inputs.max_lat || '56.8' }}" \
             --min-lon "${{ github.event.inputs.min_lon || '36.0' }}" \
             --max-lon "${{ github.event.inputs.max_lon || '39.5' }}"
-          echo "Всего сгенерировано файлов: $(ls -1 dist/tiles | wc -l)"
+          echo "Всего сгенерировано файлов: $(ls -1 dist | wc -l)"
 
-      - name: Create index page for verification
-        run: |
-          cat << 'EOF' > dist/index.html
-          <!doctype html>
-          <html lang="ru">
-          <head><meta charset="utf-8"><title>MotoRound Offline Map Tiles</title></head>
-          <body><h3>MotoRound MRM1 Binary Tiles Server</h3><p>Тайлы доступны по пути <code>/tiles/XXXX_YYYY.bin</code></p></body>
-          </html>
-          EOF
-
-      - name: Deploy tiles to GitHub Pages (gh-pages branch)
+      - name: Deploy tiles to maps-data branch
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: maps-data
           publish_dir: ./dist
           force_orphan: true
